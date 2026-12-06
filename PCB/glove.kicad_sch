@@ -3699,7 +3699,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "TPS631000:TPS631000"
 			(at 66.04 41.91 0)
 			(hide yes)
 			(show_name no)
@@ -4104,7 +4104,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Connector_JST:JST_EH_B2B-EH-A_1x02_P2.50mm_Vertical"
 			(at 185.42 66.04 0)
 			(hide yes)
 			(show_name no)
@@ -4429,7 +4429,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Connector_JST:JST_EH_B2B-EH-A_1x02_P2.50mm_Vertical"
 			(at 116.84 66.04 0)
 			(hide yes)
 			(show_name no)
@@ -4746,7 +4746,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Connector_JST:JST_EH_B2B-EH-A_1x02_P2.50mm_Vertical"
 			(at 162.56 66.04 0)
 			(hide yes)
 			(show_name no)
@@ -5391,7 +5391,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Connector_JST:JST_EH_B2B-EH-A_1x02_P2.50mm_Vertical"
 			(at 139.7 66.04 0)
 			(hide yes)
 			(show_name no)
@@ -5628,7 +5628,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Connector_JST:JST_EH_B2B-EH-A_1x02_P2.50mm_Vertical"
 			(at 208.28 67.31 0)
 			(hide yes)
 			(show_name no)
@@ -5791,7 +5791,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "BMI323:BMI323_breakout_bord"
 			(at 31.75 88.9 0)
 			(hide yes)
 			(show_name no)
