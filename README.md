@@ -51,9 +51,9 @@ All classifier architectures accept `(batch_size, window_size, num_sensors)`—s
 
 4. **Record, plot, and augment sample CSVs (optional):**
    ```bash
-   python collect_csv.py
-   python plot_sensors.py
-   python augment_data.py
+   python ReadAndBuffer.py
+   python graphs.py
+   python dataShifter.py
    ```
 
 5. **Select a classifier in `model.py`:**
