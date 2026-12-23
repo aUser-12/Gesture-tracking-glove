@@ -107,16 +107,10 @@ def collect_gesture(ser, duration_s=HOLD_SECONDS, fig=None, ax=None, lines=None)
 
     return np.array(frames, dtype=np.float32)
 
-def normalize(window):
-    mn = window.min(axis=0, keepdims=True)
-    mx = window.max(axis=0, keepdims=True)
-    rng = np.where((mx - mn) < 1e-6, 1.0, mx - mn)
-    return (window - mn) / rng
-
 def predict(model, window, device):
     model.eval()
     with torch.no_grad():
-        x = torch.tensor(normalize(window)).unsqueeze(0).to(device)
+        x = torch.tensor(window).unsqueeze(0).to(device)
         logits = model(x)
         probabilities = torch.softmax(logits, dim=1)
         confidence, pred_idx = torch.max(probabilities, dim=1)

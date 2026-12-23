@@ -110,15 +110,9 @@ def collect_gesture(ser, duration_s=HOLD_SECONDS, fig=None, ax=None, lines=None)
 
     return np.array(frames, dtype=np.float32)
 
-def normalize(window):
-    mn = window.min(axis=0, keepdims=True)
-    mx = window.max(axis=0, keepdims=True)
-    rng = np.where((mx - mn) < 1e-6, 1.0, mx - mn)
-    return (window - mn) / rng
-
 def train_step(model, optimizer, criterion, window, label_idx, device):
     model.train()
-    x = torch.tensor(normalize(window)).unsqueeze(0).to(device)
+    x = torch.tensor(window).unsqueeze(0).to(device)
     y = torch.tensor([label_idx], dtype=torch.long).to(device)
 
     optimizer.zero_grad()
