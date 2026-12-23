@@ -39,15 +39,15 @@ All classifier architectures accept `(batch_size, window_size, num_sensors)`—s
    pip install pyserial torch numpy pandas matplotlib
    ```
 
-2. **Connect and check your Linux serial port:**
+2. (Linux) **Connect and check your Linux serial port:**
    ```bash
    ls /dev/ttyUSB* /dev/ttyACM*
    sudo usermod -aG dialout $USER
    ```
-   *(Log out and back in if you were added to `dialout`.)*
+
 
 3. **Match firmware and script settings:**
-   Set `BAUD_RATE` (recommended: `38400`), `SERIAL_PORT`, `WINDOW_SIZE`, and your target vocabulary consistently across your firmware and Python scripts.
+   Set `BAUD_RATE` (`Arduino: 9600, ESP32: 115200`), `SERIAL_PORT`, `WINDOW_SIZE`, and your target vocabulary consistently across your firmware and Python scripts.
 
 4. **Record, plot, and augment sample CSVs (optional):**
    ```bash
