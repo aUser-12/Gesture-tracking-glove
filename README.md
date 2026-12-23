@@ -1,4 +1,3 @@
-```markdown
 # Gesture Tracking Glove
 
 A gesture recognition glove using flex sensors and an IMU, alongside sign language translation classifiers using the glove.
@@ -77,5 +76,3 @@ All classifier architectures accept `(batch_size, window_size, num_sensors)`—s
    python inference.py
    ```
    Uses the saved weights with the same class list and window settings to output predictions and confidence scores alongside the live plot.
-
-```
