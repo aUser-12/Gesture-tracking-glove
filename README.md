@@ -1,3 +1,4 @@
+```markdown
 # Gesture Tracking Glove
 
 A gesture recognition glove using flex sensors and an IMU, alongside sign language translation classifiers using the glove.
@@ -32,8 +33,49 @@ All classifier architectures accept `(batch_size, window_size, num_sensors)`—s
 
 ---
 
-## Usage Guide (Step by Step)
+## Usage Guide
 
 1. **Install dependencies:**
    ```bash
    pip install pyserial torch numpy pandas matplotlib
+   ```
+
+2. **Connect and check your Linux serial port:**
+   ```bash
+   ls /dev/ttyUSB* /dev/ttyACM*
+   sudo usermod -aG dialout $USER
+   ```
+   *(Log out and back in if you were added to `dialout`.)*
+
+3. **Match firmware and script settings:**
+   Set `BAUD_RATE` (recommended: `38400`), `SERIAL_PORT`, `WINDOW_SIZE`, and your target vocabulary consistently across your firmware and Python scripts.
+
+4. **Record, plot, and augment sample CSVs (optional):**
+   ```bash
+   python collect_csv.py
+   python plot_sensors.py
+   python augment_data.py
+   ```
+
+5. **Select a classifier in `model.py`:**
+   ```python
+   from model import FlexGloveCNN
+   # from model import FlexGloveRNN as FlexGloveCNN
+   # from model import FlexGloveMLP as FlexGloveCNN
+   # from model import FlexGloveTransformer as FlexGloveCNN
+   ```
+   *(Remove any old `glove_model.pt` before training if the number of classes changes.)*
+
+6. **Train interactively:**
+   ```bash
+   python main.py
+   ```
+   Watch the live sensor graph, follow the countdown and recording window for each prompted sign, and save weights to `glove_model.pt`.
+
+7. **Run live inference:**
+   ```bash
+   python inference.py
+   ```
+   Uses the saved weights with the same class list and window settings to output predictions and confidence scores alongside the live plot.
+
+```
