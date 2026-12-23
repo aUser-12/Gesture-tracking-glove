@@ -1,11 +1,10 @@
 # Gesture Tracking Glove
 
-A sign language gesture recognition glove combining **5 flex sensors** and an **IMU**, paired with on-device signal conditioning and a **PyTorch** classifier on the host device.
+A gesture recognition glove using flex sensors and an IMU, alongside sign language translation classifiers using the glove.
 
 ## Project Overview
 
-The system captures multi-channel finger flex data over a rolling time window (`WINDOW_SIZE = 30`, 5 sensors per frame) and classifies gestures into vocabulary classes. Different classifier architectures may be swapped out; I/O shape is consistant.
-
+The system captures multi-channel finger flex data over a rolling time window (`WINDOW_SIZE = 30`, 5 sensors per frame) and classifies gestures into vocabulary classes. Different classifier architectures may be swapped out; I/O shape is consistent.
 
 ---
 
@@ -33,10 +32,8 @@ All classifier architectures accept `(batch_size, window_size, num_sensors)`—s
 
 ---
 
-## Repository Scripts & Workflow
+## Usage Guide (Step by Step)
 
-### 1. Collect Raw Sensor Data to CSV (`collect_csv.py`)
-Reads `DATA:` lines from the serial port for a set duration (default `5.0` seconds), strips status/debug messages, and saves numeric sensor columns (`Sensor_0`–`Sensor_4`) to a CSV file.
-
-```bash
-python collect_csv.py
+1. **Install dependencies:**
+   ```bash
+   pip install pyserial torch numpy pandas matplotlib
