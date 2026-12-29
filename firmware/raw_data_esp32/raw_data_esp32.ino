@@ -1,9 +1,7 @@
-// Sign-language glove: ESP32 + 5 flex sensors + Bosch BMI323 6-axis IMU (7semi breakout)
-// Output line format (one per sample, ~50 Hz):
+// Sign-language glove: ESP32 + 5 flex sensors + BMI323 IMU, ~50 Hz
 //   DATA:f0,f1,f2,f3,f4,ax,ay,az,gx,gy,gz
-//   f0..f4  = flex readings minus calibration baseline (12-bit ADC counts)
-//   ax..az  = acceleration in g (gravity kept: it encodes hand orientation)
-//   gx..gz  = angular rate in deg/s, with gyro bias removed
+//   f0..f4 = volts relative to the boot baseline
+//   ax..gz = unprocessed IMU readings in g and deg/s
 
 #include <Wire.h>
 
@@ -45,7 +43,6 @@ const float ACCEL_LSB_PER_G  = 8192.0;  // +/-4 g
 const float GYRO_LSB_PER_DPS = 65.6;    // +/-500 deg/s
 
 float flexBaseline[NUM_FLEX] = {0};
-float gyroBias[3] = {0};
 bool imuOk = false;
 
 unsigned long nextSampleMs = 0;
@@ -143,28 +140,13 @@ void setup() {
   }
 
   Serial.println("STATUS:CALIBRATING");  // keep hand flat and still
-
-  float imu[6];
-  int imuSamples = 0;
   for (int i = 0; i < CALIB_SAMPLES; i++) {
     for (int s = 0; s < NUM_FLEX; s++) {
-      flexBaseline[s] += analogRead(SENSOR_PINS[s]);
-    }
-    if (imuOk && readIMU(imu)) {
-      gyroBias[0] += imu[3];
-      gyroBias[1] += imu[4];
-      gyroBias[2] += imu[5];
-      imuSamples++;
+      flexBaseline[s] += analogReadMilliVolts(SENSOR_PINS[s]) / 1000.0f;
     }
     delay(20);
   }
-
-  for (int s = 0; s < NUM_FLEX; s++) {
-    flexBaseline[s] /= (float)CALIB_SAMPLES;
-  }
-  if (imuSamples > 0) {
-    for (int a = 0; a < 3; a++) gyroBias[a] /= (float)imuSamples;
-  }
+  for (int s = 0; s < NUM_FLEX; s++) flexBaseline[s] /= CALIB_SAMPLES;
 
   Serial.println("STATUS:READY");
   nextSampleMs = millis();
@@ -179,19 +161,15 @@ void loop() {
 
   float flex[NUM_FLEX];
   for (int s = 0; s < NUM_FLEX; s++) {
-    flex[s] = analogRead(SENSOR_PINS[s]) - flexBaseline[s];
+    flex[s] = analogReadMilliVolts(SENSOR_PINS[s]) / 1000.0f - flexBaseline[s];
   }
 
   float imu[6] = {0, 0, 0, 0, 0, 0};
-  if (imuOk && readIMU(imu)) {
-    imu[3] -= gyroBias[0];
-    imu[4] -= gyroBias[1];
-    imu[5] -= gyroBias[2];
-  }
+  if (imuOk) readIMU(imu);
 
   Serial.print("DATA:");
   for (int s = 0; s < NUM_FLEX; s++) {
-    Serial.print(flex[s], 1);
+    Serial.print(flex[s], 3);
     Serial.print(",");
   }
   for (int a = 0; a < 6; a++) {
