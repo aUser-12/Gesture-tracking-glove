@@ -1,6 +1,8 @@
 # Gesture Tracking Glove
 
 A sign language glove that uses 5 flex sensors, an IMU and an ESP32 to stream hand data to a computer. A PyTorch model recognizes the signs and speaks them aloud.
+![Uploading image.png…]()
+
 
 ## Usage
 
