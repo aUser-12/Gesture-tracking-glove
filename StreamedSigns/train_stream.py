@@ -24,14 +24,14 @@ def record():
         sys.exit(f"{DATA} has a different value count: move it and record again")
     for _ in range(TAKES_PER_WORD):
         for word in WORDS:
-            hint = " (relax, and also move between signs)" if word == "rest" else ""
 
             if os.path.exists("speak.py"):
                 try:
                     subprocess.run([sys.executable, "speak.py", word.upper()])
                 except Exception:
                     pass
-            input(f"Form '{word}'{hint}, hold it, then press Enter")
+                    print("Error reaching speak.py")
+            input(f"Form '{word}', hold it, then press Enter")
             time.sleep(0.3)
             glove.flush()
             take = np.stack([glove.next() for _ in range(FRAMES_PER_TAKE)])

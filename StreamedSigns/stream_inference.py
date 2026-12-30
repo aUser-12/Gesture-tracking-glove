@@ -1,4 +1,3 @@
-"""Continuous recognition: shows the current best guess on one live line."""
 from collections import deque
 
 import numpy as np
