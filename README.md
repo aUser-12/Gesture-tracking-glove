@@ -1,78 +1,62 @@
 # Gesture Tracking Glove
 
-A gesture recognition glove using flex sensors and an IMU, alongside sign language translation classifiers using the glove.
+A sign language glove that uses 5 flex sensors, an IMU and an ESP32 to stream hand data to a computer. A PyTorch model recognizes the signs and speaks them aloud.
 
-## Project Overview
+## Usage
 
-The system captures multi-channel finger flex data over a rolling time window (`WINDOW_SIZE = 30`, 5 sensors per frame) and classifies gestures into vocabulary classes. Different classifier architectures may be swapped out; I/O shape is consistent.
+1. **Flash the ESP32.** Upload `firmware/raw_data_esp32/raw_data_esp32.ino` with the Arduino IDE, using the ESP32 core. Close the Serial Monitor afterwards.
 
----
+2. **Install the dependencies.**
 
-## Signal Processing & Hardware Notes
+       pip install pyserial torch numpy pyttsx3
 
-- **Oversampling & Averaging:** Reads multiple rapid ADC samples per channel and averages them to cut raw electrical noise.
-- **Exponential Moving Average (EMA):** Smooths high-frequency jitter without needing large buffers.
-- **Adaptive Baseline Tracking / Dynamic Zeroing:** Slowly updates resting baselines during stillness to compensate for drift, wear, and temperature shifts.
-- **Dynamic Threshold Spike Filtering:** Rejects sudden outlier jumps using variance-aware thresholds.
-- **Sliding Window Variance Test:** Checks stationarity over a rolling window to detect stillness for auto-recalibration.
-- **Serial Reliability:** Supports `/dev/ttyUSB*` and `/dev/ttyACM*` ports on Linux, with `38400` baud recommended over `115200` when dealing with breadboard capacitance, cable length, or USB-serial bridge quirks.
+   On Linux, also install eSpeak for speech: `sudo apt install espeak-ng`
 
----
+3. **Connect the glove.** Plug in the ESP32 and set `PORT` in `Main/glove_io.py` (default `/dev/ttyUSB0`). On Linux, run `sudo usermod -aG dialout $USER`, then log out and back in.
 
-## Model Architectures (`model.py`)
+4. **Record your signs** from the repository root.
 
-All classifier architectures accept `(batch_size, window_size, num_sensors)`—such as `(1, 30, 5)`—and output raw class logits of shape `(batch_size, num_classes)`:
+       python Main/train_stream.py record
 
-| Architecture | Class Name | How It Processes the Window |
-| :--- | :--- | :--- |
-| **1D CNN** | `FlexGloveCNN` | Permutes to `(batch, sensors, time)`, applies `Conv1d` + `BatchNorm1d` + `ReLU` blocks and `AdaptiveAvgPool1d`, then classifies via linear layers. |
-| **RNN (LSTM)** | `FlexGloveRNN` | Runs a multi-layer `nn.LSTM` (`batch_first=True`) step-by-step across time and passes the final hidden state `h_n[-1]` to the classifier head. |
-| **Buffered MLP** | `FlexGloveMLP` | Flattens `(batch, window_size, num_sensors)` into a 1D vector and passes it through dense linear, activation, and dropout layers. |
-| **Transformer Encoder** | `FlexGloveTransformer` | Projects sensor frames to `d_model`, adds learnable positional embeddings, applies `nn.TransformerEncoder` self-attention, pools across time, and classifies. |
+   Keep your hand flat and still while the script starts. For each prompt, form the sign, hold it and press Enter, and keep holding for about 2 seconds. There are 8 rounds, and each word needs at least 4 takes. New takes are added to `takes.npz`.
 
----
+5. **Train the model.**
 
-## Usage Guide
+       python Main/train_stream.py train
 
-1. **Install dependencies:**
-   ```bash
-   pip install pyserial torch numpy pandas matplotlib
-   ```
+   This saves `glove_stream.pt` and prints the validation accuracy.
 
-2. (Linux) **Connect and check your Linux serial port:**
-   ```bash
-   ls /dev/ttyUSB* /dev/ttyACM*
-   sudo usermod -aG dialout $USER
-   ```
+6. **Run live recognition**, again starting with your hand flat and still.
 
+       python Main/stream_inference.py word
 
-3. **Match firmware and script settings:**
-   Set `BAUD_RATE` (`Arduino: 9600, ESP32: 115200`), `SERIAL_PORT`, `WINDOW_SIZE`, and your target vocabulary consistently across your firmware and Python scripts.
+   Spell a word letter by letter, then rest to hear it. Whole-word signs are spoken immediately. Use `letter` instead of `word` to hear individual letters when you rest.
 
-4. **Record, plot, and augment sample CSVs (optional):**
-   ```bash
-   python ReadAndBuffer.py
-   python graphs.py
-   python dataShifter.py
-   ```
+To skip recording and training, go straight to step 6 and use the included model.
 
-5. **Select a classifier in `model.py`:**
-   ```python
-   from model import FlexGloveCNN
-   # from model import FlexGloveRNN as FlexGloveCNN
-   # from model import FlexGloveMLP as FlexGloveCNN
-   # from model import FlexGloveTransformer as FlexGloveCNN
-   ```
-   *(Remove any old `glove_model.pt` before training if the number of classes changes.)*
+## Architecture
 
-6. **Train interactively:**
-   ```bash
-   python main.py
-   ```
-   Watch the live sensor graph, follow the countdown and recording window for each prompted sign, and save weights to `glove_model.pt`.
+### Data flow
 
-7. **Run live inference:**
-   ```bash
-   python inference.py
-   ```
-   Uses the saved weights with the same class list and window settings to output predictions and confidence scores alongside the live plot.
+    ESP32 (50 Hz) → USB serial → glove_io.py → model → speller.py → speak.py
+
+- **ESP32:** reads the 5 flex sensors and the IMU, and sends 11 values per frame. Flex values are relative to the boot baseline.
+- **`glove_io.py`:** reads serial data on a background thread and scales it (flex by 0.5, acceleration by 1, gyro by 250, each as a divisor).
+- **Sliding window:** holds the latest 60 frames (about 1.2 s). The model runs every 3 frames.
+- **`speller.py`:** accepts a sign once it stays stable for about 0.4 s with at least 70% confidence, then builds words from letters.
+- **`speak.py`:** speaks the text using `pyttsx3`.
+
+### Model
+
+The default model is a 1D CNN (`Main/model.py`) that looks for movement patterns across time.
+
+| Stage | Output shape (per window) |
+| :--- | :--- |
+| Input (time × sensors, then swapped) | 11 × 60 |
+| Conv1d (kernel 3) + BatchNorm + ReLU | 32 × 60 |
+| Conv1d (kernel 3) + BatchNorm + ReLU | 64 × 60 |
+| Adaptive average pooling | 64 × 8 |
+| Flatten + Linear + ReLU + Dropout (0.4) | 256 |
+| Linear | one score per word |
+
+Softmax turns the scores into confidence values. LSTM, MLP and Transformer alternatives are in `modelRNN.py`, `modelMLP.py` and `modelTransformer.py`.
