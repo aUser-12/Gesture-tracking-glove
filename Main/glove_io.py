@@ -3,11 +3,12 @@ import threading
 
 import numpy as np
 import serial
+import subprocess
 
 PORT = "/dev/ttyUSB0"
 BAUD = 115200
 WINDOW = 60
-WORDS = ["rest", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", 's', 't', 'u', 'v', 'w', 'x', 'y', 'z','hello', 'goodbye', 'thank you', 'my']
+WORDS = ["rest", "a", "b", "c", "d", "e", "h", "i", "j", "k", "l", "m", "n", "p", "q", 's', 'v', 'y','hello', 'goodbye', 'thank you', 'my']
 MODEL_PATH = "glove_stream.pt"
 CONFIRM = 5
 

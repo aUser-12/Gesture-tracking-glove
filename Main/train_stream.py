@@ -4,6 +4,7 @@ import time
 
 import numpy as np
 import torch
+import subprocess
 
 from glove_io import Glove, WINDOW, WORDS, MODEL_PATH
 from model import FlexGloveCNN
