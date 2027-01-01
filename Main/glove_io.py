@@ -7,9 +7,9 @@ import subprocess
 
 PORT = "/dev/ttyUSB0"
 BAUD = 115200
-WINDOW = 60
+WINDOW = 50  #1 sec 50 hz
 WORDS = ["rest", "a", "b", "c", "d", "e", "h", "i", "j", "k", "l", "m", "n", "p", "q", 's', 'v', 'y','hello', 'goodbye', 'thank you', 'my']
-MODEL_PATH = "glove_stream.pt"
+MODEL_PATH = "glove_motion.pt"
 CONFIRM = 5
 
 def scale_for(n):

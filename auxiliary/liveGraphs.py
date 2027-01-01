@@ -1,121 +1,107 @@
-from collections import deque
+"""Live graph of the five flex sensors.
+
+    python liveGraphs.py            glove (ESP32 + PCB, 115200 baud, volts)
+    python liveGraphs.py shield     old Arduino shield (raw_data.ino, 9600 baud)
+"""
+import sys
 import threading
 import time
+from collections import deque
+
 import matplotlib.pyplot as plt
 import numpy as np
 import serial
 import serial.tools.list_ports
 
-SERIAL_PORT = "/dev/ttyUSB0"
-BAUD_RATE = 115200
-BUFFER_SIZE = 150
-MARGIN_RATIO = 0.20
+DEFAULT_PORT = "/dev/ttyUSB0"
+SECONDS_SHOWN = 5
+
+# Order of the flex values in each DATA: line. Check by bending one finger at a time.
+FINGERS = ["Ring", "Pinky", "Index", "Middle", "Thumb"]
+
+# y_range None means the graph scales itself to the data on screen.
+MODES = {
+    "glove": {"baud": 115200, "y_range": (-0.8, 0.8), "unit": "Change from flat hand (V)"},
+    "shield": {"baud": 9600, "y_range": None, "unit": "Change from flat hand (ADC counts)"},
+}
 
 
-def find_serial_port():
+def find_port():
     for p in serial.tools.list_ports.comports():
-        if any(k in p.device or k in p.description for k in ("USB", "ACM", "Arduino", "CH340", "CP210")):
+        if any(k in f"{p.device} {p.description}" for k in ("USB", "ACM", "Arduino", "CH340", "CP210")):
             return p.device
-    return SERIAL_PORT
+    return DEFAULT_PORT
 
 
-class RawStreamRangeTracker:
-    def __init__(self, margin_ratio=MARGIN_RATIO, buffer_size=BUFFER_SIZE):
-        self.margin_ratio = margin_ratio
-        self.buffer_size = buffer_size
-        self.lock = threading.Lock()
-        self.buffer = deque(maxlen=buffer_size)
-        self.num_channels = None
-        self.global_min = None
-        self.global_max = None
-        self.widest_span = 0.0
-
-    def push_sample(self, values):
-        arr = np.asarray(values, dtype=np.float32)
-        if arr.ndim != 1 or arr.size == 0 or not np.all(np.isfinite(arr)):
-            return
-
-        with self.lock:
-            if self.num_channels is None:
-                self.num_channels = arr.size
-            elif arr.size != self.num_channels:
-                return
-
-            self.buffer.append(arr)
-
-            sample_min = float(arr.min())
-            sample_max = float(arr.max())
-            if self.global_min is None:
-                self.global_min = sample_min
-                self.global_max = sample_max
-            else:
-                self.global_min = min(self.global_min, sample_min)
-                self.global_max = max(self.global_max, sample_max)
-
-            current_span = self.global_max - self.global_min
-            if current_span > self.widest_span:
-                self.widest_span = current_span
-
-    def get_snapshot(self):
-        with self.lock:
-            if not self.buffer or self.global_min is None:
-                return None, (-1.0, 1.0)
-
-            data = np.vstack(self.buffer)
-            center = 0.5 * (self.global_min + self.global_max)
-            half_range = 0.5 * self.widest_span * (1.0 + self.margin_ratio)
-            if half_range == 0.0:
-                half_range = 1.0
-            return data, (center - half_range, center + half_range)
+def parse(line):
+    """Return the five flex values, or None if the line is not a complete reading."""
+    if not line.startswith("DATA:"):
+        return None
+    try:
+        values = [float(v) for v in line[5:].split(",")]
+    except ValueError:
+        return None
+    if len(values) not in (5, 11):  # 5 = flex only, 11 = flex + motion sensor
+        return None
+    return values[:5]
 
 
-def serial_reader(ser, tracker):
-    while ser.is_open:
+def read_serial(ser, samples, lock):
+    while True:
         try:
             line = ser.readline().decode("utf-8", errors="ignore").strip()
-            if not line:
-                continue
-            if line.startswith("DATA:"):
-                line = line[5:]
-            parts = [p.strip() for p in line.split(",") if p.strip() != ""]
-            if parts:
-                tracker.push_sample([float(v) for v in parts])
-        except Exception:
-            pass
+        except (serial.SerialException, OSError, TypeError):
+            print("Serial connection closed")
+            return
+        flex = parse(line)
+        if flex is not None:
+            with lock:
+                samples.append((time.monotonic(), flex))
 
 
 def main():
-    port = find_serial_port()
-    ser = serial.Serial(port, BAUD_RATE, timeout=1)
-    time.sleep(1.5)
+    mode = sys.argv[1] if len(sys.argv) > 1 else "glove"
+    if mode not in MODES:
+        raise SystemExit("Mode must be 'glove' or 'shield'")
+    settings = MODES[mode]
+    port = sys.argv[2] if len(sys.argv) > 2 else find_port()
 
-    tracker = RawStreamRangeTracker()
-    thread = threading.Thread(target=serial_reader, args=(ser, tracker), daemon=True)
-    thread.start()
+    ser = serial.Serial(port, settings["baud"], timeout=1)
+    print(f"Reading {mode} on {port}. Keep your hand flat and still while it calibrates.")
 
-    plt.ion()
-    fig, ax = plt.subplots(figsize=(10, 5))
-    lines = []
+    samples = deque(maxlen=1000)
+    lock = threading.Lock()
+    threading.Thread(target=read_serial, args=(ser, samples, lock), daemon=True).start()
+
+    fig, ax = plt.subplots(figsize=(11, 6))
+    lines = [ax.plot([], [], linewidth=2.5, label=name)[0] for name in FINGERS]
+    ax.set_xlim(-SECONDS_SHOWN, 0)
+    ax.set_xlabel("Seconds ago", fontsize=13)
+    ax.set_ylabel(settings["unit"], fontsize=13)
+    ax.set_title(f"Flex sensors: {mode}", fontsize=16)
+    ax.grid(alpha=0.3)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=5, fontsize=12, frameon=False)
+    if settings["y_range"]:
+        ax.set_ylim(*settings["y_range"])
+    fig.tight_layout()
+    plt.show(block=False)
 
     try:
         while plt.fignum_exists(fig.number):
-            data, (ylim_low, ylim_high) = tracker.get_snapshot()
-            if data is not None:
-                n_samples, n_channels = data.shape
-                while len(lines) < n_channels:
-                    (ln,) = ax.plot([], [], linewidth=1.2, label=f"ch{len(lines)}")
-                    lines.append(ln)
-                    ax.legend(loc="upper right", ncol=2, fontsize=8)
-
-                x = np.arange(n_samples)
-                for i in range(n_channels):
-                    lines[i].set_data(x, data[:, i])
-
-                ax.set_xlim(0, max(BUFFER_SIZE - 1, n_samples - 1))
-                ax.set_ylim(ylim_low, ylim_high)
+            now = time.monotonic()
+            with lock:
+                recent = [(t - now, flex) for t, flex in samples if now - t <= SECONDS_SHOWN]
+            if recent:
+                times = [t for t, _ in recent]
+                flex = np.array([f for _, f in recent])
+                for i, line in enumerate(lines):
+                    line.set_data(times, flex[:, i])
+                if settings["y_range"] is None:
+                    low, high = flex.min(), flex.max()
+                    margin = max(0.1 * (high - low), 5)
+                    ax.set_ylim(low - margin, high + margin)
                 fig.canvas.draw_idle()
-
-            plt.pause(0.02)
+            plt.pause(0.03)
     except KeyboardInterrupt:
         pass
     finally:
